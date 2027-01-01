@@ -159,6 +159,17 @@ public class NewGameScene extends MenuScene {
             AdventureModes.Custom.setModes(custom);
         }
 
+        //Only Commander adventures can be started in this fork, unless the plane has none.
+        Array<AdventureModes> commanderModes = new Array<>();
+        for (int i = 0; i < modes.size; i++) {
+            if (modes.get(i).isCommanderLike())
+                commanderModes.add(modes.get(i));
+        }
+        if (commanderModes.notEmpty()) {
+            modes.clear();
+            modes.addAll(commanderModes);
+        }
+
         String[] modeNames = new String[modes.size];
         int constructedIndex = -1;
 

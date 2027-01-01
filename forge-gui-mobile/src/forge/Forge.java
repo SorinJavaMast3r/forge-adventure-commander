@@ -213,8 +213,11 @@ public class Forge implements ApplicationListener {
          */
         Gdx.input.setCatchKey(Keys.BACK, true);
         destroyThis = true; //Prevent back()
-        if (Files.exists(Paths.get(ForgeConstants.DEFAULT_SKINS_DIR+ForgeConstants.ADV_TEXTURE_BG_FILE)))
+        if (Files.exists(Paths.get(ForgeConstants.DEFAULT_SKINS_DIR+ForgeConstants.ADV_TEXTURE_BG_FILE))) {
             selector = getForgePreferences().getPref(FPref.UI_SELECTOR_MODE);
+            if (selector.equals("Default"))
+                selector = "Adventure"; //this fork is for Adventure, so it does not ask
+        }
 
         //initial screen dimensions, resize() updates them afterwards
         screenWidth = Gdx.app.getGraphics().getWidth();

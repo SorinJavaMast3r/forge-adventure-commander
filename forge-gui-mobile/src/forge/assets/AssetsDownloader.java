@@ -9,10 +9,10 @@ import java.util.Date;
 import java.util.List;
 
 import com.badlogic.gdx.files.FileHandle;
+import forge.adventure.util.ForkInfo;
 import forge.download.Launcher;
 import forge.gui.GuiBase;
 import forge.util.BuildInfo;
-import forge.util.DateUtil;
 import org.apache.commons.lang3.StringUtils;
 
 import com.badlogic.gdx.Gdx;
@@ -59,11 +59,12 @@ public class AssetsDownloader {
 
         final boolean isSnapshots = versionString.contains("SNAPSHOT");
         final String snapsURL = GITHUB_SNAPSHOT_URL;
+        final String appURL = GuiBase.isAndroid() ? ForkInfo.APK_URL : snapsURL; //the app of this fork, the resources of Forge
         // desktop and mobile-dev share the same package
         final String guiChannel = GuiBase.isAndroid() ? "forge/forge-gui-android/" : "forge/forge-gui-desktop/";
         final String releaseURL = RELEASE_URL +  guiChannel;
         // desktop and mobile-dev uses maven-metadata.xml on earlier releases
-        final String versionText = isSnapshots ? snapsURL + "version.txt" : releaseURL + "maven-metadata.xml";
+        final String versionText = isSnapshots ? appURL + "version.txt" : releaseURL + "maven-metadata.xml";
         FileHandle assetsDir = Gdx.files.absolute(ASSETS_DIR);
         FileHandle resDir = Gdx.files.absolute(RES_DIR);
         FileHandle buildTxtFileHandle = GuiBase.isAndroid() ? Gdx.files.internal("build.txt") : Gdx.files.classpath("build.txt");
@@ -84,7 +85,7 @@ public class AssetsDownloader {
                 String installerURL = "";
                 if (GuiBase.isAndroid()) {
                     filename = "forge-android-" + version + "-signed-aligned.apk";
-                    installerURL = isSnapshots ? snapsURL + filename : releaseURL + version + "/" + filename;
+                    installerURL = isSnapshots ? appURL + filename : releaseURL + version + "/" + filename;
                 } else {
                     //current release on github is tar.bz2, update this to jar installer in the future...
                     filename = isSnapshots ? "forge-installer-" + version + ".jar" : releaseTag.replace("forge-", "forge-gui-desktop-") + ".tar.bz2";
@@ -94,7 +95,7 @@ public class AssetsDownloader {
                 }
                 String snapsBuildDate = "", buildDate = "";
                 if (isSnapshots) {
-                    URL url = new URL(snapsURL + "build.txt");
+                    URL url = new URL(appURL + "build.txt");
                     snapsTimestamp = format.parse(FileUtil.readFileToString(url));
                     snapsBuildDate = snapsTimestamp.toString();
                     if (!GuiBase.isAndroid()) {
@@ -104,8 +105,7 @@ public class AssetsDownloader {
                         if (buildTxtFileHandle.exists()) {
                             buildTimeStamp = format.parse(buildTxtFileHandle.readString());
                             buildDate = buildTimeStamp.toString();
-                            // if morethan 23 hours the difference, then allow to update..
-                            verifyUpdatable = DateUtil.getElapsedHours(buildTimeStamp, snapsTimestamp) > 23;
+                            verifyUpdatable = snapsTimestamp.after(buildTimeStamp);
                         } else {
                             //fallback to old version comparison
                             verifyUpdatable = !StringUtils.isEmpty(version) && !versionString.equals(version);

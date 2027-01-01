@@ -172,6 +172,13 @@ public class RewardScene extends UIScene {
     float flipCountDown = 1.0f;
     float exitCountDown = 0.0f; //Serves as additional check for when scene is exiting, so you can't double tap too fast.
 
+    private Runnable afterQuit;
+
+    /** Runs once, after the rewards now loaded were taken and the previous scene is back. */
+    public void setAfterQuit(Runnable afterQuit) {
+        this.afterQuit = afterQuit;
+    }
+
     public void quitScene() {
         for (int i = 0; i < generated.size; i++) {
             Actor actor = generated.get(i);
@@ -187,7 +194,11 @@ public class RewardScene extends UIScene {
             this.collectionPool.clear();
             this.collectionPool = null;
         }
+        Runnable next = afterQuit;
+        afterQuit = null;
         Forge.switchToLast();
+        if (next != null)
+            next.run();
     }
 
     public void reactivateInputs() {

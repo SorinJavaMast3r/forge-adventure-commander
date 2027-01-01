@@ -1,5 +1,6 @@
 package forge.adventure.stage;
 
+import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.math.GridPoint2;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
@@ -130,6 +131,7 @@ public class WorldStage extends GameStage implements SaveFileContent {
                     HapticEngine.vibrate(FPref.UI_VIBRATE_ON_ENEMY_ENCOUNTER, mob.getData().boss ? 400 : 200);
                     Forge.advFreezePlayerControls = true;
                     player.clearCollisionHeight();
+                    final List<GroupBattle.Helper> helpers = GroupBattle.forWorld(mob, getEnemiesInSight());
                     float attackDuration = Math.max(
                             player.getActionAnimationDuration(CharacterSprite.AnimationTypes.Attack, 0.8f),
                             mob.getActionAnimationDuration(CharacterSprite.AnimationTypes.Attack, 0.8f));
@@ -141,6 +143,7 @@ public class WorldStage extends GameStage implements SaveFileContent {
                             Forge.setTransitionScreen(new TransitionScreen(() -> {
                                 collided = false;
                                 duelScene.initDuels(player, mob);
+                                duelScene.setHelpers(helpers);
                                 BiomeData biome = getBiome();
                                 duelScene.setEffectLayers(biome == null ? null : biome.effect, null, biome != null && biome.ignoreGlobalEffect);
                                 Forge.switchScene(duelScene);
@@ -172,6 +175,34 @@ public class WorldStage extends GameStage implements SaveFileContent {
         }
     }
 
+    private List<EnemySprite> getEnemiesInSight() {
+        OrthographicCamera camera = (OrthographicCamera) getCamera();
+        float width = camera.viewportWidth * camera.zoom;
+        float height = camera.viewportHeight * camera.zoom;
+        Rectangle view = new Rectangle(camera.position.x - width / 2f, camera.position.y - height / 2f, width, height);
+        List<EnemySprite> inSight = new ArrayList<>();
+        for (Pair<Float, EnemySprite> pair : enemies) {
+            EnemySprite sprite = pair.getValue();
+            if (view.overlaps(new Rectangle(sprite.getX(), sprite.getY(), sprite.getWidth(), sprite.getHeight())))
+                inSight.add(sprite);
+        }
+        return inSight;
+    }
+
+    /** Takes the other enemies of a group battle off the map. Those who only joined for the battle were never on it. */
+    private void removeHelpers(boolean defeated) {
+        for (GroupBattle.Helper helper : DuelScene.instance().getHelpers()) {
+            EnemySprite sprite = helper.sprite();
+            if (enemies.stream().noneMatch(pair -> pair.getValue() == sprite))
+                continue;
+            removeEnemy(sprite);
+            if (defeated)
+                AdventureQuestController.instance().updateQuestsWin(sprite);
+            else //one lost battle counts once, but a hunted enemy is gone
+                AdventureQuestController.instance().updateDespawn(sprite);
+        }
+    }
+
     @Override
     public void setWinner(boolean playerIsWinner, boolean isArena) {
         if (playerIsWinner) {
@@ -188,9 +219,10 @@ public class WorldStage extends GameStage implements SaveFileContent {
                     currentMob.resetCollisionHeight();
                     float deathDuration = currentMob.getActionAnimationDuration(CharacterSprite.AnimationTypes.Death, 0.3f);
                     startPause(deathDuration, () -> {
-                        RewardScene.instance().loadRewards(currentMob.getRewards(), RewardScene.Type.Loot, null);
+                        RewardScene.instance().loadRewards(DuelScene.instance().collectRewards(), RewardScene.Type.Loot, null);
                         WorldStage.this.removeEnemy(currentMob);
                         AdventureQuestController.instance().updateQuestsWin(currentMob);
+                        removeHelpers(true);
                         AdventureQuestController.instance().showQuestDialogs(MapStage.getInstance());
                         Forge.switchScene(RewardScene.instance());
                         currentMob = null;
@@ -208,6 +240,7 @@ public class WorldStage extends GameStage implements SaveFileContent {
                 currentMob.resetCollisionHeight();
                 boolean defeated = Current.player().defeated();
                 AdventureQuestController.instance().updateQuestsLose(currentMob);
+                removeHelpers(false);
                 AdventureQuestController.instance().showQuestDialogs(MapStage.getInstance());
                 boolean defeatedFromBoss = currentMob.getData().boss && !isArena;
                 WorldStage.this.removeEnemy(currentMob);
@@ -328,6 +361,10 @@ public class WorldStage extends GameStage implements SaveFileContent {
             return;
         EnemyData enemyData = data.getEnemy(1.0f);
         EnemyData extraSpawnForQuests = data.getExtraSpawnEnemy(1.0f);
+        if (GroupBattle.isEnabled()) {
+            spawnGroup(data, enemyData, extraSpawnForQuests);
+            return;
+        }
         if (extraSpawnForQuests != null) {
             float spawnPicker = rand.nextFloat();
 
@@ -345,6 +382,45 @@ public class WorldStage extends GameStage implements SaveFileContent {
 
         }
         else spawn(enemyData);
+    }
+
+    /** Spawns one to three enemies close together, unless enough of them are in sight to fill a battle. */
+    private void spawnGroup(BiomeData biome, EnemyData enemyData, EnemyData questEnemy) {
+        if (getEnemiesInSight().size() >= GroupBattle.MAX_OPPONENTS)
+            return;
+        List<EnemyData> group = new ArrayList<>();
+        float spawnPicker = rand.nextFloat(); //same odds for quest enemies as without groups
+        if (questEnemy != null && spawnPicker > 0.2f)
+            group.add(questEnemy);
+        if (questEnemy == null || spawnPicker > 0.5f || spawnPicker <= 0.2f)
+            group.add(enemyData);
+        int size = GroupBattle.rollGroupSize();
+        while (group.size() < size)
+            group.add(biome.getEnemy(1.0f));
+        EnemySprite leader = null;
+        for (EnemyData member : group) {
+            if (member == null)
+                continue;
+            EnemySprite sprite = new EnemySprite(member);
+            boolean spawned = leader == null ? spawn(sprite) : spawnNear(sprite, leader) || spawn(sprite);
+            if (spawned && leader == null)
+                leader = sprite;
+        }
+    }
+
+    private boolean spawnNear(EnemySprite sprite, EnemySprite leader) {
+        Vector2 offset = new Vector2(1, 1);
+        for (int i = 0; i < 20; i++) {
+            offset.setLength(20 + 30 * rand.nextFloat());
+            offset.setAngleDeg(360 * rand.nextFloat());
+            sprite.setPosition(leader.getX() + offset.x, leader.getY() + offset.y);
+            if (!player.collideWith(sprite) && (sprite.getData().flying || !WorldSave.getCurrentSave().getWorld().collidingTile(sprite.boundingRect()))) {
+                enemies.add(Pair.of(globalTimer, sprite));
+                foregroundSprites.addActor(sprite);
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean spawn(EnemySprite sprite){

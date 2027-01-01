@@ -5,6 +5,7 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Timer;
 import forge.Forge;
 import forge.Graphics;
@@ -13,8 +14,10 @@ import forge.adventure.scene.ArenaScene;
 import forge.adventure.util.Config;
 import forge.adventure.util.Controls;
 import forge.adventure.util.Current;
+import forge.adventure.util.ForkInfo;
 import forge.animation.ForgeAnimation;
 import forge.assets.FSkin;
+import forge.assets.FSkinFont;
 import forge.assets.FSkinImage;
 import forge.assets.FSkinTexture;
 import forge.gui.FThreads;
@@ -171,6 +174,8 @@ public class TransitionScreen extends FContainer {
                         progressBar.setDescription(message);
                     }
                     g.draw(progressBar);
+                    float lineHeight = Forge.getScreenHeight() * 0.05f;
+                    g.drawText(ForkInfo.NAME, FSkinFont.get(18), Color.WHITE, 0, lineHeight, Forge.getScreenWidth(), lineHeight, false, Align.center, true);
                 }
             } else if (matchTransition) {
                 float screenW = Forge.isLandscapeMode() ? Forge.getScreenWidth() : Forge.getScreenHeight();

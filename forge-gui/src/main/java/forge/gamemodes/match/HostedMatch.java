@@ -48,6 +48,7 @@ import org.apache.commons.lang3.StringUtils;
 
 import java.util.*;
 import java.util.Map.Entry;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
 public class HostedMatch {
@@ -57,6 +58,7 @@ public class HostedMatch {
     private MusicPlaylist matchPlaylist = null;
     public HashMap<LobbySlot, IGameController> gameControllers = null;
     private Runnable startGameHook = null;
+    private Consumer<Game> onGameCreated = null;
     private Runnable endGameHook = null;
     private Runnable onMatchOver = null;
     private final List<PlayerControllerHuman> humanControllers = Lists.newArrayList();
@@ -72,6 +74,8 @@ public class HostedMatch {
     public void setStartGameHook(Runnable hook) {
         startGameHook = hook;
     }
+    /** Called with every game of the match before it starts. Unlike the start game hook, it changes nothing about the first turn. */
+    public void setOnGameCreated(Consumer<Game> callback) { onGameCreated = callback; }
     public void setEndGameHook(Runnable hook) { endGameHook = hook; }
     public void setOnMatchOver(Runnable callback) { onMatchOver = callback; }
 
@@ -196,6 +200,9 @@ public class HostedMatch {
         SoundSystem.instance.setBackgroundMusic(this.matchPlaylist == null ? MusicPlaylist.MATCH : this.matchPlaylist);
 
         game = match.createGame();
+        if (onGameCreated != null) {
+            onGameCreated.accept(game);
+        }
         //game.EXPERIMENTAL_RESTORE_SNAPSHOT = FModel.getPreferences().getPrefBoolean(FPref.MATCH_EXPERIMENTAL_RESTORE);
         game.AI_TIMEOUT = FModel.getPreferences().getPrefInt(FPref.MATCH_AI_TIMEOUT);
         game.AI_FLAT_MONTE_CARLO = FModel.getPreferences().getPrefBoolean(FPref.MATCH_AI_FLAT_MONTE_CARLO);

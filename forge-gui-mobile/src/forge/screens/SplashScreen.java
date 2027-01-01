@@ -8,6 +8,7 @@ import com.badlogic.gdx.utils.Align;
 
 import forge.Forge;
 import forge.Graphics;
+import forge.adventure.util.ForkInfo;
 import forge.animation.ForgeAnimation;
 import forge.assets.FSkin;
 import forge.assets.FSkinColor;
@@ -164,6 +165,7 @@ public class SplashScreen extends FContainer {
 
             String version = "v." + Forge.getDeviceAdapter().getVersionString();
             g.drawText(version, disclaimerFont, FProgressBar.SEL_FORE_COLOR, x, getHeight() - disclaimerHeight, w, disclaimerHeight, false, Align.center, true);
+            drawForkName(g);
             progressBar.setBounds((Forge.getScreenWidth() - w2)/2, Forge.getScreenHeight() - h2 * 2f, w2, h2);
             drawModernBar(g, (Forge.getScreenWidth() - w2 * 0.8f)/2, Forge.getScreenHeight() - h2 * 2f + h2 * 0.25f, w2 * 0.8f, h2 * 0.5f);
         }
@@ -391,6 +393,12 @@ public class SplashScreen extends FContainer {
         g.fillGradientRect(clear, new Color(0f, 0f, 0f, 0.55f), true, 0, sh * 0.6f, sw, sh * 0.4f);
     }
 
+    private void drawForkName(Graphics g) {
+        float lineHeight = getHeight() * 0.05f;
+        g.drawText(ForkInfo.NAME, FSkinFont.get(18), Color.WHITE, 0, lineHeight, getWidth(), lineHeight, false, Align.center, true);
+        g.drawText(ForkInfo.DESCRIPTION, FSkinFont.get(11), TEXT_SOFT, 0, lineHeight * 2, getWidth(), lineHeight * 0.7f, false, Align.center, true);
+    }
+
     void drawDisclaimer(Graphics g) {
         if (splashTexture == null) {
             return;
@@ -438,5 +446,6 @@ public class SplashScreen extends FContainer {
 
         String version = "v." + Forge.getDeviceAdapter().getVersionString();
         g.drawText(version, disclaimerFont, FProgressBar.SEL_FORE_COLOR, x, getHeight() - disclaimerHeight, w, disclaimerHeight, false, Align.center, true);
+        drawForkName(g);
     }
 }

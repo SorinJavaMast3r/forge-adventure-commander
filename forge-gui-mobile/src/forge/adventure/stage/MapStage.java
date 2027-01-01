@@ -1058,7 +1058,7 @@ public class MapStage extends GameStage {
 
     protected void getReward() {
         isLoadingMatch = false;
-        RewardScene.instance().loadRewards(currentMob.getRewards(), RewardScene.Type.Loot, null);
+        RewardScene.instance().loadRewards(DuelScene.instance().collectRewards(), RewardScene.Type.Loot, null);
         Forge.switchScene(RewardScene.instance());
         if (currentMob.defeatDialog == null) {
             currentMob.remove();
@@ -1272,6 +1272,7 @@ public class MapStage extends GameStage {
                     Forge.setTransitionScreen(new TransitionScreen(() -> {
                         started = false;
                         duelScene.initDuels(player, mob);
+                        duelScene.setHelpers(GroupBattle.forMap(mob, getPointOfInterestBiome()));
                         duelScene.setEffectLayers(getBiomeEffect(), getDungeonEffect(), ignoresGlobalEffect());
                         Forge.switchScene(duelScene);
                     }, ScreenUtil.getInstance().takeScreenshot(), true, false, false, false, "", Current.player().avatar(), mob.getAtlasPath(), Current.player().getName(), mob.getName()));

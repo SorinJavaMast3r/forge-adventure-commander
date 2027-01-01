@@ -1,0 +1,126 @@
+# Builds the app of this fork: its changes merged with the newest Forge.
+# The merge is never pushed. If it conflicts, the run fails and GitHub sends an e-mail.
+name: Fork APK
+
+on:
+  push:
+    branches: [ adventure-commander ]
+  schedule:
+    - cron: '23 4 * * 6' # Saturday morning
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-apk
+
+jobs:
+  build:
+    if: github.repository == 'SorinJavaMast3r/forge-adventure-commander'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      needed: ${{ steps.merge.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: adventure-commander
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      - name: Merge the newest Forge
+        id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --no-tags https://github.com/Card-Forge/forge.git master
+          FORK=$(git rev-parse HEAD)
+          FORGE=$(git rev-parse FETCH_HEAD)
+          LAST=$(gh release view --repo "$GITHUB_REPOSITORY" --json body --jq .body 2>/dev/null || true)
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && grep -q "$FORK" <<< "$LAST" && grep -q "$FORGE" <<< "$LAST"; then
+            echo "Nothing new since the last release."
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git merge --no-edit "$FORGE"
+          mkdir -p "$RUNNER_TEMP/out"
+          {
+            echo "Forge Adventure Commander, fork personal basado en Forge."
+            echo
+            echo "- Fork: https://github.com/$GITHUB_REPOSITORY/commit/$FORK"
+            echo "- Forge: https://github.com/Card-Forge/forge/commit/$FORGE"
+          } > "$RUNNER_TEMP/out/notes.md"
+          echo "needed=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v6
+        if: steps.merge.outputs.needed == 'true'
+        with:
+          java-version: '17'
+          distribution: temurin
+          cache: maven
+
+      - name: Set up Android tools
+        if: steps.merge.outputs.needed == 'true'
+        run: $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --sdk_root=$ANDROID_SDK_ROOT --install "build-tools;36.0.0" "platform-tools" "platforms;android-36"
+
+      - name: Build
+        if: steps.merge.outputs.needed == 'true'
+        run: >
+          mvn -B -ntp -P android-dev-build verify -pl forge-gui-android -am
+          -Dandroid.sdk.path=$ANDROID_SDK_ROOT -Dandroid.buildToolsVersion=36.0.0 -Dmaven.test.skip=true
+
+      - name: Check and collect the app
+        if: steps.merge.outputs.needed == 'true'
+        run: |
+          OUT="$RUNNER_TEMP/out"
+          ASSETS=forge-gui-android/target/classes/assets
+          APK=$(ls forge-gui-android/target/*-aligned-debugSigned.apk)
+          # Another key could not be installed over the app that is already on the phone.
+          $ANDROID_SDK_ROOT/build-tools/36.0.0/apksigner verify --print-certs "$APK" \
+            | grep -q 1e08a903aef9c3a721510b64ec764d01d3d094eb954161b62544ea8f187b5953
+          # The names that AssetsDownloader looks for.
+          cp "$ASSETS/version.txt" "$ASSETS/build.txt" "$OUT/"
+          cp "$APK" "$OUT/forge-android-$(cat "$ASSETS/version.txt")-signed-aligned.apk"
+          ls -l "$OUT"
+
+      - uses: actions/upload-artifact@v7
+        if: steps.merge.outputs.needed == 'true'
+        with:
+          name: app
+          path: ${{ runner.temp }}/out
+          retention-days: 7
+
+  # Separate, so that nothing that runs during the build can write to the repository.
+  release:
+    needs: build
+    if: needs.build.outputs.needed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: app
+          path: app
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "apk-$GITHUB_RUN_NUMBER" app/*.apk app/version.txt app/build.txt
+          --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest
+          --title "Forge Adventure Commander $(cat app/version.txt)" --notes-file app/notes.md
+
+  # GitHub stops schedules after 60 days without commits, unless the workflow is enabled again.
+  keepalive:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/fork-apk.yml/enable"
