@@ -18,6 +18,7 @@ public class GameRules {
     private boolean allowCheatShuffle = false;
     private final Set<GameType> appliedVariants = EnumSet.noneOf(GameType.class);
     private int simTimeout = 120;
+    private boolean endsWithoutHumans = false;
 
     // it's a preference, not rule... but I could hardly find a better place for it
     private boolean useGrayText;
@@ -146,6 +147,14 @@ public class GameRules {
     }
     public void setWarnAboutAICards(final boolean warnAboutAICards) {
         this.warnAboutAICards = warnAboutAICards;
+    }
+
+    /** Whether the game is over once every human has lost, instead of the AIs playing on among themselves. */
+    public boolean endsWithoutHumans() {
+        return endsWithoutHumans;
+    }
+    public void setEndsWithoutHumans(final boolean value) {
+        this.endsWithoutHumans = value;
     }
 
     public int getSimTimeout() {

@@ -31,7 +31,6 @@ import forge.card.CardDb;
 import forge.card.ColorSet;
 import forge.deck.*;
 import forge.game.card.CardView;
-import forge.game.GameEndReason;
 import forge.game.GameRules;
 import forge.game.GameType;
 import forge.game.player.Player;
@@ -82,7 +81,7 @@ public class DuelScene extends ForgeScene {
     //GameLobby lobby;
     HostedMatch hostedMatch;
     EnemySprite enemy;
-    private List<GroupBattle.Helper> helpers = Collections.emptyList();
+    private List<EnemySprite> helpers = Collections.emptyList();
     private List<GroupBattle.Seat> seats = Collections.emptyList();
     private final Map<EnemySprite, Deck> enemyDecks = new IdentityHashMap<>();
     private final Map<RegisteredPlayer, EnemySprite> rivals = new IdentityHashMap<>();
@@ -170,23 +169,13 @@ public class DuelScene extends ForgeScene {
         return Arrays.asList(won, (int) match.getOutcomes().stream().filter(o -> !o.isDraw()).count() - won);
     }
 
-    /** The player also wins when only the hero of a boss fight is left standing, but not by walking out on that hero. */
-    private boolean isWonByPlayerSide(Match match) {
-        RegisteredPlayer matchWinner = match.getWinner();
-        if (matchWinner == null || matchWinner == humanPlayer)
-            return matchWinner != null;
-        return seats.stream().anyMatch(GroupBattle.Seat::isHero)
-                && matchWinner.getTeamNumber() == humanPlayer.getTeamNumber()
-                && match.getLastOutcome().getWinCondition() != GameEndReason.AllHumansLost;
-    }
-
-    /** Everybody who fights next to or besides the enemy of this duel. Call after initDuels, which clears them. */
-    public void setHelpers(List<GroupBattle.Helper> helpers) {
+    /** Everybody who joins the fight besides its enemy. Call after initDuels, which clears them. */
+    public void setHelpers(List<EnemySprite> helpers) {
         this.helpers = helpers;
         seats = GroupBattle.seats(enemy, helpers, eventData == null && GroupBattle.isEnabled());
     }
 
-    public List<GroupBattle.Helper> getHelpers() {
+    public List<EnemySprite> getHelpers() {
         return helpers;
     }
 
@@ -194,17 +183,15 @@ public class DuelScene extends ForgeScene {
     public List<RewardScene.Loot> collectRewards() {
         List<RewardScene.Loot> loot = new ArrayList<>();
         loot.add(new RewardScene.Loot(enemy.getDisplayName(), rewardsOf(enemy)));
-        for (GroupBattle.Helper helper : helpers) {
-            if (helper.role() != GroupBattle.Role.HERO)
-                loot.add(new RewardScene.Loot(helper.sprite().getDisplayName(), rewardsOf(helper.sprite())));
-        }
+        for (EnemySprite helper : helpers)
+            loot.add(new RewardScene.Loot(helper.getDisplayName(), rewardsOf(helper)));
         return loot;
     }
 
     /** Part of the loot of the rivals that the player finished off in a group battle that was lost in the end. */
     private List<RewardScene.Loot> collectConsolation() {
         List<RewardScene.Loot> loot = new ArrayList<>();
-        if (helpers.isEmpty())
+        if (helpers.isEmpty() || isArena) //an arena pays by rounds
             return loot;
         Set<EnemySprite> defeated = Collections.newSetFromMap(new IdentityHashMap<>());
         for (FinalBlows blows : finalBlows) {
@@ -236,7 +223,7 @@ public class DuelScene extends ForgeScene {
         boolean anteChangedByExclusions = false;
         List<PaperCard> anteLostCards = Collections.emptyList();
         try {
-            winner = isWonByPlayerSide(hostedMatch.getGame().getMatch());
+            winner = humanPlayer == hostedMatch.getGame().getMatch().getWinner();
 
             //Persists expended (or potentially gained) shards back to Adventure
             if (eventData == null || eventData.eventRules.allowsShards) {
@@ -361,11 +348,10 @@ public class DuelScene extends ForgeScene {
             Scene last = Forge.switchToLast();
             Current.player().getStatistic().setResult(enemyName, winner);
             if (winner) { //the stage counts the win over the enemy itself
-                for (GroupBattle.Helper helper : helpers) {
-                    if (helper.role() == GroupBattle.Role.HERO)
-                        continue;
-                    Current.player().win();
-                    Current.player().getStatistic().setResult(helper.sprite().getName(), true);
+                for (EnemySprite helper : helpers) {
+                    if (!isArena)
+                        Current.player().win();
+                    Current.player().getStatistic().setResult(helper.getName(), true);
                 }
             }
 
@@ -636,13 +622,10 @@ public class DuelScene extends ForgeScene {
         if (eventData == null || eventData.eventRules.allowsBlessings)
             addEffect(oppEffects, playerEffects, enemy.effect);
         final Map<EnemySprite, Array<EffectData>> helperEffects = new IdentityHashMap<>();
-        for (GroupBattle.Helper helper : helpers) {
-            Array<EffectData> effects = new Array<>();
-            if (helper.role() != GroupBattle.Role.HERO) {
-                effects.addAll(sharedOppEffects);
-                addEffect(effects, playerEffects, helper.sprite().effect);
-            }
-            helperEffects.put(helper.sprite(), effects);
+        for (EnemySprite helper : helpers) {
+            Array<EffectData> effects = new Array<>(sharedOppEffects);
+            addEffect(effects, playerEffects, helper.effect);
+            helperEffects.put(helper, effects);
         }
 
         applyAdventureDeckRules(mainGameType.getDeckFormat(), allowsIllegalCommander(playerEffects));
@@ -680,7 +663,7 @@ public class DuelScene extends ForgeScene {
             final Array<EffectData> seatEffects = helperEffects.getOrDefault(seat.sprite(), oppEffects);
             Deck deck;
 
-            if (this.chaosBattle && seat.isPrimary()) { //random challenge for chaos mode
+            if (this.chaosBattle && seat.sprite() == enemy) { //random challenge for chaos mode
                 if (deckProxyMapMap == null)
                     continue;
                 //aiextras
@@ -716,19 +699,15 @@ public class DuelScene extends ForgeScene {
                 deck = withoutIllegalCommanders(deck, mainGameType.getDeckFormat());
             RegisteredPlayer aiPlayer = RegisteredPlayer.forVariants(playerCount, appliedVariants, deck, null, false, null, null);
 
-            LobbyPlayer enemyPlayer = GamePlayerUtil.createAiPlayer(currentEnemy.getName(), selectAI(currentEnemy.ai, bossBattle && seat.isPrimary() && eventData == null));
-            //Override name if defined in the map. In a group, the others of an enemy's chain go by their own names.
-            enemyPlayer.setName(helpers.isEmpty() || seat.index() == 0 ? seat.sprite().getDisplayName() : currentEnemy.getDisplayName());
+            LobbyPlayer enemyPlayer = GamePlayerUtil.createAiPlayer(currentEnemy.getName(), selectAI(currentEnemy.ai, bossBattle && seat.sprite() == enemy && eventData == null));
+            enemyPlayer.setName(helpers.isEmpty() ? enemy.getDisplayName() : seat.name()); //Override name if defined in the map.
             TextureRegion enemyAvatar = seat.sprite().getAvatar(seat.index());
             enemyAvatar.flip(true, false); //flip facing left
             FSkin.getAvatars().put(enemyAvatarKey + i, enemyAvatar);
             enemyPlayer.setAvatarIndex(enemyAvatarKey + i);
             aiPlayer.setPlayer(enemyPlayer);
             aiPlayer.setTeamNumber(seat.team());
-            if (seat.isHero()) //The difficulty makes enemies tougher, not allies, and a hero lasts at least as long as the player.
-                aiPlayer.setStartingLife(Math.max(currentEnemy.life, advPlayer.getLife()));
-            else
-                aiPlayer.setStartingLife(eventData != null ? eventData.eventRules.startingLife : Math.round((float) currentEnemy.life * advPlayer.getDifficulty().enemyLifeFactor));
+            aiPlayer.setStartingLife(eventData != null ? eventData.eventRules.startingLife : Math.round((float) currentEnemy.life * advPlayer.getDifficulty().enemyLifeFactor));
 
             Array<EffectData> equipmentEffects = new Array<>();
             if (eventData != null && eventData.eventRules.allowsItems) {
@@ -747,13 +726,12 @@ public class DuelScene extends ForgeScene {
             addEffects(aiPlayer, equipmentEffects);
 
             //add extra cards for challenger mode
-            if (chaosBattle && seat.isPrimary()) {
+            if (chaosBattle && seat.sprite() == enemy) {
                 aiPlayer.addExtraCardsOnBattlefield(AIExtras);
             }
 
             players.add(aiPlayer);
-            if (!seat.isHero())
-                rivals.put(aiPlayer, seat.sprite());
+            rivals.put(aiPlayer, seat.sprite());
 
             if (eventData == null) {
                 Current.setLatestDeck(deck);
@@ -781,7 +759,10 @@ public class DuelScene extends ForgeScene {
             bossBattle = false;
         } else {
             rules = new GameRules(GameType.Adventure);
-            rules.setGamesPerMatch(enemy.getData().gamesPerMatch);
+            //A group battle is a single game, as usual in Commander, and it ends when the player is out.
+            final boolean groupBattle = GroupBattle.isEnabled() && seats.size() > 1;
+            rules.setGamesPerMatch(groupBattle ? 1 : enemy.getData().gamesPerMatch);
+            rules.setEndsWithoutHumans(groupBattle);
         }
         rules.setPlayForAnte(FModel.getPreferences().getPrefBoolean(ForgePreferences.FPref.UI_ANTE));
         rules.setMatchAnteRarity(FModel.getPreferences().getPrefBoolean(ForgePreferences.FPref.UI_ANTE_MATCH_RARITY));

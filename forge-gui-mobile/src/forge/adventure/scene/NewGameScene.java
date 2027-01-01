@@ -214,6 +214,13 @@ public class NewGameScene extends MenuScene {
                 }
             }
         });
+        colorId.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent changeEvent, Actor actor) {
+                if (modes.get(mode.getCurrentIndex()) == AdventureModes.Commander)
+                    showCommanderDecks();
+            }
+        });
         race = ui.findActor("race");
         race.addListener(new ClickListener() {
             @Override
@@ -326,7 +333,21 @@ public class NewGameScene extends MenuScene {
             colorId.setTextList(selectedMode.getModes());
         } else {
             colorId.setTextList(selectedMode.getModes());
+            if (selectedMode == AdventureModes.Commander)
+                showCommanderDecks();
         }
+    }
+
+    /** Offers the decks of the chosen color where the other modes offer editions. */
+    private void showCommanderDecks() {
+        starterEditionLabel.setText("[BLACK]" + Forge.getLocalizer().getMessage("lblDeck") + ":");
+        starterEdition.setTextList(Config.instance().getCommanderDeckNames(getStartingColor(), Config.instance().getConfigData().difficulties[0]));
+        starterEdition.setCurrentIndex(0);
+    }
+
+    private int getStartingDeckIndex() {
+        boolean commander = modes.get(mode.getCurrentIndex()) == AdventureModes.Commander;
+        return (commander ? starterEdition : colorId).getCurrentIndex();
     }
 
     private ColorSet getStartingColor() {
@@ -368,7 +389,7 @@ public class NewGameScene extends MenuScene {
                     avatarIndex,
                     getStartingColor(),
                     Config.instance().getConfigData().difficulties[difficulty.getCurrentIndex()],
-                    modes.get(mode.getCurrentIndex()), colorId.getCurrentIndex(),
+                    modes.get(mode.getCurrentIndex()), getStartingDeckIndex(),
                     getStartingEdition(), 0);
             AdventurePlayer.current().setModifiers(chosenModifiers);
             GamePlayerUtil.getGuiPlayer().setName(selectedName.getText());
@@ -417,7 +438,7 @@ public class NewGameScene extends MenuScene {
                     avatarIndex,
                     getStartingColor(),
                     Config.instance().getConfigData().difficulties[difficulty.getCurrentIndex()],
-                    modes.get(mode.getCurrentIndex()), colorId.getCurrentIndex(),
+                    modes.get(mode.getCurrentIndex()), getStartingDeckIndex(),
                     getStartingEdition(), 0);
             GamePlayerUtil.getGuiPlayer().setName(selectedName.getText());
             Forge.switchScene(GameScene.instance());

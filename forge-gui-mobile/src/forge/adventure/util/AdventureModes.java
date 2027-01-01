@@ -51,6 +51,6 @@ public enum AdventureModes {
     }
 
     public boolean usesStarterEditionSelector() {
-        return this == Standard || usesFolderDeckPicker();
+        return this == Standard || this == Commander || usesFolderDeckPicker();
     }
 }

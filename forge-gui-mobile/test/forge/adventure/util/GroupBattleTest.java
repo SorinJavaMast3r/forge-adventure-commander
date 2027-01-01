@@ -27,7 +27,7 @@ public class GroupBattleTest {
     }
 
     @Test
-    public void minionsShareTheColorsAndKindOfTheirBoss() {
+    public void similarEnemiesShareColorsAndKind() {
         EnemyData boss = enemy("Lich", "UB", "Undead", "Boss", "Humanoid");
         int match = GroupBattle.similarity(boss, enemy("Ghoul", "ub", "Undead"));
         int sameColors = GroupBattle.similarity(boss, enemy("Thief", "UB", "Human"));
@@ -36,12 +36,12 @@ public class GroupBattleTest {
     }
 
     @Test
-    public void villainsAreNoHeroes() {
-        Assert.assertTrue(GroupBattle.isHeroic(enemy("Holy Paladin", "W", "Human", "Holy")));
-        Assert.assertFalse(GroupBattle.isHeroic(enemy("Cultist", "B", "Human", "Evil")));
-        Assert.assertFalse(GroupBattle.isHeroic(enemy("Corrupted Cleric", null, "Human")));
-        Assert.assertFalse(GroupBattle.isHeroic(enemy("Bear", "G", "Animal")));
-        Assert.assertFalse(GroupBattle.isHeroic(enemy("Nameless", "G", (String) null)));
+    public void villainsAreNoAdventurers() {
+        Assert.assertTrue(GroupBattle.isAdventurer(enemy("Holy Paladin", "W", "Human", "Holy")));
+        Assert.assertFalse(GroupBattle.isAdventurer(enemy("Cultist", "B", "Human", "Evil")));
+        Assert.assertFalse(GroupBattle.isAdventurer(enemy("Corrupted Cleric", null, "Human")));
+        Assert.assertFalse(GroupBattle.isAdventurer(enemy("Bear", "G", "Animal")));
+        Assert.assertFalse(GroupBattle.isAdventurer(enemy("Nameless", "G", (String) null)));
     }
 
     @Test

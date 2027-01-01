@@ -485,6 +485,9 @@ public class Config {
                     }
                 }
             case Commander:
+                List<Deck> precons = getMonoColorPrecons(color);
+                if (index >= 0 && index < precons.size())
+                    return new Deck(precons.get(index));
                 for (ObjectMap.Entry<String, String> entry : difficultyData.commanderDecks) {
                     if (ColorSet.fromNames(entry.key.toCharArray()).getColor() == color.getColor()) {
                         return CardUtil.getDeck(entry.value, false, false, "", false, false);
@@ -765,6 +768,37 @@ public class Config {
     /** Loads the deck at the colorId index. Index 0 = random from current filter. */
     public Deck getPreconDeck(int deckIndex) {
         return preconDeckCatalog.getDeck(prefix, commonPrefix, deckIndex);
+    }
+
+    /** The official Commander precons of just this color that the plane allows, newest first. */
+    public List<Deck> getMonoColorPrecons(ColorSet color) {
+        List<Deck> precons = new ArrayList<>();
+        for (Deck precon : FModel.getDecks().getCommanderPrecons()) {
+            byte identity = 0;
+            for (PaperCard commander : precon.getCommanders())
+                identity |= commander.getRules().getColorIdentity().getColor();
+            if (identity == color.getColor() && !precon.getCommanders().isEmpty() && isPlaneEdition(precon.getReleaseSet()))
+                precons.add(precon);
+        }
+        precons.sort(Comparator.comparing(Config::preconYear).reversed().thenComparing(Deck::getName));
+        return precons;
+    }
+
+    // the files are named "Calling All Angels [FDC] [2026]"
+    private static String preconYear(Deck precon) {
+        String name = precon.getName();
+        return name.endsWith("]") ? name.substring(name.lastIndexOf('[') + 1, name.length() - 1) : "";
+    }
+
+    /** What the Commander mode offers for a color: its precons and, last, the starter deck of the plane. */
+    public Array<String> getCommanderDeckNames(ColorSet color, DifficultyData difficultyData) {
+        Array<String> names = new Array<>();
+        for (Deck precon : getMonoColorPrecons(color))
+            names.add(precon.getName().split(" \\[|:", 2)[0] + " (" + preconYear(precon) + ")");
+        Deck starter = starterDeck(color, difficultyData, AdventureModes.Commander, names.size, null);
+        String commander = starter == null || starter.getCommanders().isEmpty() ? "" : starter.getCommanders().get(0).getName().split(",", 2)[0];
+        names.add(commander.isEmpty() ? "Forge" : "Forge (" + commander + ")");
+        return names;
     }
 
     public boolean hasCommanderPreconDecks() {

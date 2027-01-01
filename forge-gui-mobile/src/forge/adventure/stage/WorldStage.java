@@ -131,7 +131,7 @@ public class WorldStage extends GameStage implements SaveFileContent {
                     HapticEngine.vibrate(FPref.UI_VIBRATE_ON_ENEMY_ENCOUNTER, mob.getData().boss ? 400 : 200);
                     Forge.advFreezePlayerControls = true;
                     player.clearCollisionHeight();
-                    final List<GroupBattle.Helper> helpers = GroupBattle.forWorld(mob, getEnemiesInSight());
+                    final List<EnemySprite> helpers = GroupBattle.forWorld(mob, getEnemiesInSight());
                     float attackDuration = Math.max(
                             player.getActionAnimationDuration(CharacterSprite.AnimationTypes.Attack, 0.8f),
                             mob.getActionAnimationDuration(CharacterSprite.AnimationTypes.Attack, 0.8f));
@@ -147,7 +147,7 @@ public class WorldStage extends GameStage implements SaveFileContent {
                                 BiomeData biome = getBiome();
                                 duelScene.setEffectLayers(biome == null ? null : biome.effect, null, biome != null && biome.ignoreGlobalEffect);
                                 Forge.switchScene(duelScene);
-                            }, ScreenUtil.getInstance().takeScreenshot(), true, false, false, false, "", Current.player().avatar(), mob.getAtlasPath(), Current.player().getName(), mob.getName()));
+                            }, ScreenUtil.getInstance().takeScreenshot(), true, false, false, false, "", Current.player().avatar(), mob.getAtlasPath(), Current.player().getName(), mob.getName()).showGroup(mob, helpers));
                             currentMob = mob;
                             WorldSave.getCurrentSave().autoSaveAsync();
                         });
@@ -191,8 +191,7 @@ public class WorldStage extends GameStage implements SaveFileContent {
 
     /** Takes the other enemies of a group battle off the map. Those who only joined for the battle were never on it. */
     private void removeHelpers(boolean defeated) {
-        for (GroupBattle.Helper helper : DuelScene.instance().getHelpers()) {
-            EnemySprite sprite = helper.sprite();
+        for (EnemySprite sprite : DuelScene.instance().getHelpers()) {
             if (enemies.stream().noneMatch(pair -> pair.getValue() == sprite))
                 continue;
             removeEnemy(sprite);

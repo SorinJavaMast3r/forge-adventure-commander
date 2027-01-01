@@ -2074,6 +2074,10 @@ public class GameAction {
             else if (teams.size() == 1) {
                 reason = GameEndReason.AllOpposingTeamsLost;
             }
+            else if (game.getRules().endsWithoutHumans() && notLost.stream().allMatch(Player::isAI)
+                    && game.getRegisteredPlayers().anyMatch(p -> !p.isAI())) {
+                reason = GameEndReason.AllHumansLost;
+            }
             else {
                 return;
             }

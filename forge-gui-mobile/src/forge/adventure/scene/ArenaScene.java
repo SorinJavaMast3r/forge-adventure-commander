@@ -23,6 +23,7 @@ import forge.gui.FThreads;
 import forge.screens.TransitionScreen;
 import forge.util.ScreenUtil;
 
+import java.util.List;
 import java.util.Random;
 
 /**
@@ -247,13 +248,15 @@ public class ArenaScene extends UIScene implements IAfterMatch {
         started = true;
         DuelScene duelScene = DuelScene.instance();
         EnemySprite enemy = enemies.get(enemies.size - 1);
+        List<EnemySprite> helpers = GroupBattle.forArena(enemy, arenaData.enemyPool);
         FThreads.invokeInEdtNowOrLater(() -> Forge.setTransitionScreen(new TransitionScreen(() -> {
             started = false;
             duelScene.initDuels(WorldStage.getInstance().getPlayerSprite(), enemy, true, null);
+            duelScene.setHelpers(helpers);
             MapStage map = MapStage.getInstance();
             duelScene.setEffectLayers(map.getBiomeEffect(), map.getDungeonEffect(), map.ignoresGlobalEffect());
             Forge.switchScene(duelScene);
-        }, ScreenUtil.getInstance().takeScreenshot(), true, false, false, false, "", Current.player().avatar(), enemy.getAtlasPath(), Current.player().getName(), enemy.getName())));
+        }, ScreenUtil.getInstance().takeScreenshot(), true, false, false, false, "", Current.player().avatar(), enemy.getAtlasPath(), Current.player().getName(), enemy.getName()).showGroup(enemy, helpers)));
     }
 
     public boolean start() {

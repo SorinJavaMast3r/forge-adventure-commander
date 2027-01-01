@@ -10,11 +10,13 @@ import com.badlogic.gdx.utils.Timer;
 import forge.Forge;
 import forge.Graphics;
 import forge.adventure.data.EnemyData;
+import forge.adventure.character.EnemySprite;
 import forge.adventure.scene.ArenaScene;
 import forge.adventure.util.Config;
 import forge.adventure.util.Controls;
 import forge.adventure.util.Current;
 import forge.adventure.util.ForkInfo;
+import forge.adventure.util.GroupBattle;
 import forge.animation.ForgeAnimation;
 import forge.assets.FSkin;
 import forge.assets.FSkinFont;
@@ -27,6 +29,9 @@ import forge.toolbox.FContainer;
 import forge.toolbox.FProgressBar;
 import forge.util.ScreenUtil;
 import org.apache.commons.lang3.tuple.Pair;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class TransitionScreen extends FContainer {
     private BGAnimation bgAnimation;
@@ -98,6 +103,78 @@ public class TransitionScreen extends FContainer {
     }
 
     public TransitionScreen() {
+    }
+
+    /** Everybody the player faces in a group battle. Empty in a duel, which keeps its own layout. */
+    private final List<Pair<TextureRegion, String>> group = new ArrayList<>();
+
+    /** Shows all the rivals of a group battle, not only the enemy the player ran into. */
+    public TransitionScreen showGroup(EnemySprite enemy, List<EnemySprite> helpers) {
+        List<GroupBattle.Seat> seats = GroupBattle.isEnabled() ? GroupBattle.seats(enemy, helpers, true) : List.of();
+        if (seats.size() > 1) {
+            for (GroupBattle.Seat seat : seats) {
+                TextureRegion avatar = new TextureRegion(seat.sprite().getAvatar(seat.index()));
+                if (!avatar.isFlipX())
+                    avatar.flip(true, false); //facing left
+                group.add(Pair.of(avatar, seat.name()));
+            }
+        }
+        return this;
+    }
+
+    /** Draws a name under (or over) an avatar, one word per line as needed, in a column of the given width. */
+    private void drawName(Graphics g, BitmapFont font, String name, float centerX, float top, float width, float alpha) {
+        StringBuilder line = new StringBuilder();
+        float y = Forge.getScreenHeight() - top; //bitmap fonts are drawn from the bottom of the screen
+        for (String word : (name + " \n").split(" ")) {
+            String longer = line.isEmpty() ? word : line + " " + word;
+            layout.setText(font, longer);
+            if (!line.isEmpty() && (word.equals("\n") || layout.width > width)) {
+                layout.setText(font, line.toString());
+                g.drawText(line.toString(), font, centerX - layout.width / 2, y, Color.WHITE, alpha);
+                y -= font.getLineHeight();
+                longer = word;
+            }
+            line.setLength(0);
+            line.append(longer);
+        }
+    }
+
+    private void drawGroup(Graphics g, BitmapFont font, float percentage) {
+        float width = Forge.getScreenWidth();
+        float height = Forge.getScreenHeight();
+        int count = group.size();
+        if (Forge.isLandscapeMode()) {
+            float playerSize = width / 5;
+            float playerX = (width / 4 - playerSize / 2) * percentage;
+            g.drawImage(playerAvatar, playerX, (height - playerSize) / 2, playerSize, playerSize);
+            drawName(g, font, playerAvatarName, width / 4, (height + playerSize) / 2 + font.getLineHeight() / 2, width / 3, percentage);
+            float row = height / count;
+            float size = Math.min(row * 0.8f, width / 6);
+            float x = width - width * 0.42f * percentage;
+            for (int i = 0; i < count; i++) {
+                g.drawImage(group.get(i).getLeft(), x, row * i + (row - size) / 2, size, size);
+                float nameWidth = width * 0.4f - size;
+                drawName(g, font, group.get(i).getRight(), x + size + nameWidth / 2, row * (i + 0.5f) - font.getLineHeight() / 2, nameWidth, percentage);
+            }
+            float vs = width / 5;
+            g.drawHueShift(vsTexture, width * 0.45f - vs / 2, (height - vs) / 2, vs, vs, percentage * 4);
+        } else {
+            float column = width / count;
+            float size = Math.min(column * 0.85f, height / 5);
+            float y = height * 0.12f * percentage;
+            for (int i = 0; i < count; i++) {
+                float center = column * (i + 0.5f);
+                g.drawImage(group.get(i).getLeft(), center - size / 2, y, size, size);
+                drawName(g, font, group.get(i).getRight(), center, y + size + font.getLineHeight() / 2, column * 0.95f, percentage);
+            }
+            float vs = height / 4;
+            g.drawHueShift(vsTexture, (width - vs) / 2, (height - vs) / 2, vs, vs, percentage * 4);
+            float playerSize = height / 5;
+            float playerY = height - playerSize - height * 0.12f * percentage;
+            g.drawImage(playerAvatar, (width - playerSize) / 2, playerY, playerSize, playerSize);
+            drawName(g, font, playerAvatarName, width / 2, playerY + playerSize + font.getLineHeight() / 2, width, percentage);
+        }
     }
 
     public FProgressBar getProgressBar() {
@@ -215,7 +292,9 @@ public class TransitionScreen extends FContainer {
                     p1Record = winloss.getKey() + " - " + winloss.getValue();
                     p2Record = winloss.getValue() + " - " + winloss.getKey();
                 }
-                if (Forge.isLandscapeMode()) {
+                if (!group.isEmpty()) {
+                    drawGroup(g, font, percentage);
+                } else if (Forge.isLandscapeMode()) {
                     //player
                     float playerAvatarX = (screenW / 4 - scale / 2) * percentage;
                     float playerAvatarY = centerY - scale / 2;

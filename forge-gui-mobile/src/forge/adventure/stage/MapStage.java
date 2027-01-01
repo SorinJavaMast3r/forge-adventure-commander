@@ -1269,13 +1269,14 @@ public class MapStage extends GameStage {
             FThreads.invokeInEdtNowOrLater(() -> {
                 if (!isLoadingMatch) {
                     isLoadingMatch = true;
+                    final List<EnemySprite> helpers = GroupBattle.forMap(mob, getPointOfInterestBiome());
                     Forge.setTransitionScreen(new TransitionScreen(() -> {
                         started = false;
                         duelScene.initDuels(player, mob);
-                        duelScene.setHelpers(GroupBattle.forMap(mob, getPointOfInterestBiome()));
+                        duelScene.setHelpers(helpers);
                         duelScene.setEffectLayers(getBiomeEffect(), getDungeonEffect(), ignoresGlobalEffect());
                         Forge.switchScene(duelScene);
-                    }, ScreenUtil.getInstance().takeScreenshot(), true, false, false, false, "", Current.player().avatar(), mob.getAtlasPath(), Current.player().getName(), mob.getName()));
+                    }, ScreenUtil.getInstance().takeScreenshot(), true, false, false, false, "", Current.player().avatar(), mob.getAtlasPath(), Current.player().getName(), mob.getName()).showGroup(mob, helpers));
                 }
             });
         });
