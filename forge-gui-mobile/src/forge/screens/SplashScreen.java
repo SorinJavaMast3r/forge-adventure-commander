@@ -396,7 +396,7 @@ public class SplashScreen extends FContainer {
     private void drawForkName(Graphics g) {
         float lineHeight = getHeight() * 0.05f;
         g.drawText(ForkInfo.NAME, FSkinFont.get(18), Color.WHITE, 0, lineHeight, getWidth(), lineHeight, false, Align.center, true);
-        g.drawText(ForkInfo.DESCRIPTION, FSkinFont.get(11), TEXT_SOFT, 0, lineHeight * 2, getWidth(), lineHeight * 0.7f, false, Align.center, true);
+        g.drawText(ForkInfo.DESCRIPTION + ForkInfo.version(), FSkinFont.get(11), TEXT_SOFT, 0, lineHeight * 2, getWidth(), lineHeight * 0.7f, false, Align.center, true);
     }
 
     void drawDisclaimer(Graphics g) {

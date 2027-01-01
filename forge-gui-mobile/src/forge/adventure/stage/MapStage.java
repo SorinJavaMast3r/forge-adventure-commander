@@ -1058,7 +1058,7 @@ public class MapStage extends GameStage {
 
     protected void getReward() {
         isLoadingMatch = false;
-        RewardScene.instance().loadRewards(DuelScene.instance().collectRewards(), RewardScene.Type.Loot, null);
+        RewardScene.instance().loadLoot(DuelScene.instance().collectRewards());
         Forge.switchScene(RewardScene.instance());
         if (currentMob.defeatDialog == null) {
             currentMob.remove();

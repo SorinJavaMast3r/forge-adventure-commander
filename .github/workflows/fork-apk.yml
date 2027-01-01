@@ -1,5 +1,7 @@
 # Builds the app of this fork: its changes merged with the newest Forge.
 # The merge is never pushed. If it conflicts, the run fails and GitHub sends an e-mail.
+# Releases are called forge-adventure-fork-vX.Y.Z. X.Y comes from forge-gui-android/assets/fork-version.txt
+# and is raised by hand when the fork itself changes. Z goes up with every build.
 name: Fork APK
 
 on:
@@ -22,6 +24,7 @@ jobs:
     timeout-minutes: 45
     outputs:
       needed: ${{ steps.merge.outputs.needed }}
+      name: ${{ steps.version.outputs.name }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -55,6 +58,21 @@ jobs:
             echo "- Forge: https://github.com/Card-Forge/forge/commit/$FORGE"
           } > "$RUNNER_TEMP/out/notes.md"
           echo "needed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Choose the version
+        id: version
+        if: steps.merge.outputs.needed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          FILE=forge-gui-android/assets/fork-version.txt
+          BASE=$(tr -d '[:space:]' < "$FILE")
+          [[ $BASE =~ ^[0-9]+\.[0-9]+$ ]]
+          TAGS=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 1000 --json tagName --jq '.[].tagName')
+          LAST=$(sed -n "s/^forge-adventure-fork-v${BASE/./\\.}\.\([0-9]\+\)$/\1/p" <<< "$TAGS" | sort -n | tail -1)
+          VERSION=$BASE.$(( ${LAST:--1} + 1 ))
+          echo "$VERSION" > "$FILE"
+          echo "name=forge-adventure-fork-v$VERSION" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v6
         if: steps.merge.outputs.needed == 'true'
@@ -109,10 +127,12 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+          NAME: ${{ needs.build.outputs.name }}
+        # The file keeps the name that the installed apps look for. The release page shows the one after the #.
         run: >
-          gh release create "apk-$GITHUB_RUN_NUMBER" app/*.apk app/version.txt app/build.txt
+          gh release create "$NAME" "$(ls app/*.apk)#$NAME.apk" app/version.txt app/build.txt
           --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest
-          --title "Forge Adventure Commander $(cat app/version.txt)" --notes-file app/notes.md
+          --title "$NAME" --notes-file app/notes.md
 
   # GitHub stops schedules after 60 days without commits, unless the workflow is enabled again.
   keepalive:

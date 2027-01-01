@@ -190,31 +190,34 @@ public class DuelScene extends ForgeScene {
         return helpers;
     }
 
-    /** The loot of every defeated enemy, each rolled from the deck that enemy played. */
-    public Array<Reward> collectRewards() {
-        Array<Reward> rewards = new Array<>();
-        rewards.addAll(rewardsOf(enemy));
+    /** The loot of every defeated enemy, as if each had been beaten alone and rolled from the deck that enemy played. */
+    public List<RewardScene.Loot> collectRewards() {
+        List<RewardScene.Loot> loot = new ArrayList<>();
+        loot.add(new RewardScene.Loot(enemy.getDisplayName(), rewardsOf(enemy)));
         for (GroupBattle.Helper helper : helpers) {
             if (helper.role() != GroupBattle.Role.HERO)
-                rewards.addAll(rewardsOf(helper.sprite()));
+                loot.add(new RewardScene.Loot(helper.sprite().getDisplayName(), rewardsOf(helper.sprite())));
         }
-        return rewards;
+        return loot;
     }
 
     /** Part of the loot of the rivals that the player finished off in a group battle that was lost in the end. */
-    private Array<Reward> collectConsolation() {
-        Array<Reward> rewards = new Array<>();
+    private List<RewardScene.Loot> collectConsolation() {
+        List<RewardScene.Loot> loot = new ArrayList<>();
         if (helpers.isEmpty())
-            return rewards;
+            return loot;
         Set<EnemySprite> defeated = Collections.newSetFromMap(new IdentityHashMap<>());
         for (FinalBlows blows : finalBlows) {
             for (RegisteredPlayer victim : blows.by(humanPlayer)) {
                 EnemySprite sprite = rivals.get(victim);
-                if (sprite != null && defeated.add(sprite))
-                    rewards.addAll(GroupBattle.partOf(rewardsOf(sprite)));
+                if (sprite == null || !defeated.add(sprite))
+                    continue;
+                Array<Reward> part = GroupBattle.partOf(rewardsOf(sprite));
+                if (part.notEmpty())
+                    loot.add(new RewardScene.Loot(sprite.getDisplayName(), part));
             }
         }
-        return rewards;
+        return loot;
     }
 
     private Array<Reward> rewardsOf(EnemySprite sprite) {
@@ -357,6 +360,14 @@ public class DuelScene extends ForgeScene {
             Forge.advFreezePlayerControls = false;
             Scene last = Forge.switchToLast();
             Current.player().getStatistic().setResult(enemyName, winner);
+            if (winner) { //the stage counts the win over the enemy itself
+                for (GroupBattle.Helper helper : helpers) {
+                    if (helper.role() == GroupBattle.Role.HERO)
+                        continue;
+                    Current.player().win();
+                    Current.player().getStatistic().setResult(helper.sprite().getName(), true);
+                }
+            }
 
             if (last instanceof IAfterMatch) {
                 ((IAfterMatch) last).setWinner(winner, isArena);
@@ -368,9 +379,9 @@ public class DuelScene extends ForgeScene {
                 RewardScene.instance().loadRewards(rewards, RewardScene.Type.Lost, null);
                 Forge.switchScene(RewardScene.instance());
             };
-            Array<Reward> consolation = winner ? new Array<>() : collectConsolation();
-            if (consolation.notEmpty()) {
-                RewardScene.instance().loadRewards(consolation, RewardScene.Type.Loot, null);
+            List<RewardScene.Loot> consolation = winner ? Collections.emptyList() : collectConsolation();
+            if (!consolation.isEmpty()) {
+                RewardScene.instance().loadLoot(consolation);
                 RewardScene.instance().setAfterQuit(showLost);
                 Forge.switchScene(RewardScene.instance());
             } else if (showLost != null) {

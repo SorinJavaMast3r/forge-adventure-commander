@@ -172,6 +172,28 @@ public class RewardScene extends UIScene {
     float flipCountDown = 1.0f;
     float exitCountDown = 0.0f; //Serves as additional check for when scene is exiting, so you can't double tap too fast.
 
+    /** What one defeated rival leaves behind. */
+    public record Loot(String rival, Array<Reward> rewards) {
+    }
+
+    private final List<Loot> pendingLoot = new ArrayList<>();
+    private int lootCount;
+
+    /** Shows the loot of each rival on a screen of its own, one after the other. */
+    public void loadLoot(List<Loot> loot) {
+        pendingLoot.clear();
+        pendingLoot.addAll(loot);
+        lootCount = loot.size();
+        loadNextLoot();
+    }
+
+    private void loadNextLoot() {
+        Loot loot = pendingLoot.remove(0);
+        if (lootCount > 1)
+            deckSlotMessage = loot.rival().replace("[", "[[") + " (" + (lootCount - pendingLoot.size()) + "/" + lootCount + ")";
+        loadRewards(loot.rewards(), Type.Loot, null);
+    }
+
     private Runnable afterQuit;
 
     /** Runs once, after the rewards now loaded were taken and the previous scene is back. */
@@ -189,6 +211,10 @@ public class RewardScene extends UIScene {
         }
         //save RAM
         ImageCache.getInstance().unloadCardTextures(true);
+        if (!pendingLoot.isEmpty()) {
+            loadNextLoot();
+            return;
+        }
         Forge.advFreezePlayerControls = false;
         if (this.collectionPool != null) {
             this.collectionPool.clear();

@@ -219,7 +219,7 @@ public class WorldStage extends GameStage implements SaveFileContent {
                     currentMob.resetCollisionHeight();
                     float deathDuration = currentMob.getActionAnimationDuration(CharacterSprite.AnimationTypes.Death, 0.3f);
                     startPause(deathDuration, () -> {
-                        RewardScene.instance().loadRewards(DuelScene.instance().collectRewards(), RewardScene.Type.Loot, null);
+                        RewardScene.instance().loadLoot(DuelScene.instance().collectRewards());
                         WorldStage.this.removeEnemy(currentMob);
                         AdventureQuestController.instance().updateQuestsWin(currentMob);
                         removeHelpers(true);
