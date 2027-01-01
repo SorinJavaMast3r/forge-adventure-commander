@@ -7,10 +7,10 @@ public class ForkInfo {
     /** Where .github/workflows/fork-apk.yml publishes the newest app. Resources still come from Forge's own snapshots. */
     public static final String APK_URL = "https://github.com/SorinJavaMast3r/forge-adventure-commander/releases/latest/download/";
     /** Shown when Forge has changes that this app lacks. The script is in the root of the repository. */
-    public static final String UPDATE_NOTICE = "Forge ha publicado novedades que tu versión aún no tiene.\n\n"
+    public static final String UPDATE_NOTICE = "Forge tiene novedades que no han llegado a tu fork de forma automática.\n\n"
             + "Para traer todas las cartas y arreglos, actualiza desde Fedora con tu fork:\n\n"
             + "./actualizar-fork.sh\n\n"
-            + "Cuando termine, vuelve a abrir la app e instala la versión nueva.";
+            + "Cuando termine, vuelve a abrir la app y se actualizará.";
 
     private ForkInfo() {
     }

@@ -52,7 +52,7 @@ done
 [ "$ID" != "$ULTIMA" ] || { echo "GitHub no ha empezado la compilación. Mira https://github.com/$REPO/actions"; exit 1; }
 
 if gh run watch "$ID" --repo "$REPO" --interval 15 --exit-status >/dev/null; then
-    echo "Lista. Abre la app en el móvil y acepta la actualización, o descárgala aquí:"
+    echo "Lista. Abre la app en el móvil con wifi y se actualizará, o descárgala aquí:"
     echo "https://github.com/$REPO/releases/latest"
 else
     echo "La compilación ha fallado: https://github.com/$REPO/actions/runs/$ID"

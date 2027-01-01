@@ -6,7 +6,7 @@ on:
   push:
     branches: [ adventure-commander ]
   schedule:
-    - cron: '23 4 * * 6' # Saturday morning
+    - cron: '23 20 * * *' # every day, after Forge has published its own snapshot
   workflow_dispatch:
 
 permissions:

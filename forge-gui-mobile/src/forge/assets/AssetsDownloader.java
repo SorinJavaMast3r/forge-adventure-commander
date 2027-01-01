@@ -13,6 +13,7 @@ import forge.adventure.util.ForkInfo;
 import forge.download.Launcher;
 import forge.gui.GuiBase;
 import forge.util.BuildInfo;
+import forge.util.DateUtil;
 import org.apache.commons.lang3.StringUtils;
 
 import com.badlogic.gdx.Gdx;
@@ -42,14 +43,18 @@ public class AssetsDownloader {
     private final static ImmutableList<String> downloadIgnoreExit = ImmutableList.of("Download", "Ignore", "Exit");
     private final static ImmutableList<String> downloadExit = ImmutableList.of("Download", "Exit");
 
-    /** Tells once about every Forge snapshot that is newer than this app, and that the fork has to be updated to get it. */
+    private static boolean canDownloadUnasked(FileHandle failedFile) {
+        return !failedFile.exists() && Forge.getDeviceAdapter().isConnectedToWifi();
+    }
+
+    /** The fork follows Forge every day. If this app is further behind, that stopped working: tells so once per snapshot. */
     private static void announceForgeChanges(FileHandle buildTxt, FileHandle lastNotice) {
         try {
             final SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
             final String snapshot = FileUtil.readFileToString(new URL(GITHUB_SNAPSHOT_URL + "build.txt")).trim();
             final Date built = format.parse(buildTxt.readString());
             final Date published = format.parse(snapshot);
-            if (!published.after(built) || (lastNotice.exists() && snapshot.equals(lastNotice.readString().trim())))
+            if (DateUtil.getElapsedHours(built, published) < 48 || (lastNotice.exists() && snapshot.equals(lastNotice.readString().trim())))
                 return;
             final String changes = Forge.getDeviceAdapter().getLatestChanges(GITHUB_COMMITS_ATOM, built, published);
             if (changes.isEmpty())
@@ -136,6 +141,11 @@ public class AssetsDownloader {
                     verifyUpdatable = !StringUtils.isEmpty(version) && !versionString.equals(version);
                 }
 
+                //An update of the fork is fetched without asking, but only once, so that whoever cancels it can go on playing.
+                final FileHandle offeredFile = assetsDir.child("fork-update.txt");
+                final boolean automatic = verifyUpdatable && GuiBase.isAndroid() && Forge.getDeviceAdapter().isConnectedToWifi()
+                        && !(offeredFile.exists() && snapsBuildDate.equals(offeredFile.readString()));
+
                 if (verifyUpdatable) {
                     Forge.getSplashScreen().prepareForDialogs();
 
@@ -145,13 +155,13 @@ public class AssetsDownloader {
                     if (!Forge.getDeviceAdapter().isConnectedToWifi()) {
                         message += " If so, you may want to connect to wifi first. The download is around " + (GuiBase.isAndroid() ? apkSize : packageSize) + ".";
                     }
-                    if (isSnapshots) // this is for snaps initial info
+                    if (isSnapshots && !automatic) // this is for snaps initial info
                         message += Forge.getDeviceAdapter().getLatestChanges(GITHUB_COMMITS_ATOM, buildTimeStamp, snapsTimestamp);
                     //failed to grab latest github tag
                     if (!isSnapshots && releaseTag.isEmpty()) {
                         if (!GuiBase.isAndroid())
                             run(runnable);
-                    } else if (SOptionPane.showConfirmDialog(message, "New Version Available", "Update Now", "Update Later", true, true)) {
+                    } else if (automatic || SOptionPane.showConfirmDialog(message, "New Version Available", "Update Now", "Update Later", true, true)) {
                         if (!GuiBase.isAndroid() && Launcher.isAvailable(versionString)
                                 && Launcher.launch(versionString, "forge-adventure")) {
                             Forge.isMobileAdventureMode = Forge.advStartup;
@@ -160,8 +170,9 @@ public class AssetsDownloader {
                         }
                         String installer = new GuiDownloadZipService("", "update", installerURL,
                                 Forge.getDeviceAdapter().getUpdateDownloadDir(), null, Forge.getSplashScreen().getProgressBar()).download(filename);
-                        if (installer != null) {
-                            Forge.getDeviceAdapter().openFile(installer);
+                        if (installer != null && GuiBase.isAndroid())
+                            offeredFile.writeString(snapsBuildDate, false);
+                        if (installer != null && (Forge.getDeviceAdapter().openFile(installer) || !GuiBase.isAndroid())) {
                             Forge.isMobileAdventureMode = Forge.advStartup;
                             Forge.exitAnimation(false);
                             return;
@@ -200,6 +211,8 @@ public class AssetsDownloader {
             run(runnable);
             return;
         }
+        if (!verifyUpdatable && Forge.androidVersion >= 30)
+            Forge.getDeviceAdapter().getUpdateDownloadDir(); //deletes the installers of earlier updates
         if (connectedToInternet && isSnapshots && !verifyUpdatable)
             announceForgeChanges(buildTxtFileHandle, assetsDir.child("fork-notice.txt"));
 
@@ -324,7 +337,9 @@ public class AssetsDownloader {
             options = downloadExit;
         }
 
-        switch (SOptionPane.showOptionDialog(message + build, "", null, options)) {
+        //Changed files follow an update of the app without asking; a first or failed download still asks.
+        final boolean automaticFiles = plan != null && canDownloadUnasked(failedFile);
+        switch (automaticFiles ? 0 : SOptionPane.showOptionDialog(message + build, "", null, options)) {
             case 1:
                 if (!canIgnoreDownload) {
                     Forge.isMobileAdventureMode = Forge.advStartup;
