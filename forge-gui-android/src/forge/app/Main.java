@@ -852,7 +852,9 @@ public class Main extends AndroidApplication {
                     return true;
                 } else {
                     Intent intent = new Intent(Intent.ACTION_INSTALL_PACKAGE);
-                    intent.setData(PublicFileProvider.getUriForFile(getContext(), "com.mydomain.publicfileprovider", new File(filename)));
+                    //builds with their own package name also have their own provider (see android-dev-build in pom.xml)
+                    String authority = RES_PKG_FALLBACK.equals(getPackageName()) ? "com.mydomain.publicfileprovider" : getPackageName() + ".publicfileprovider";
+                    intent.setData(PublicFileProvider.getUriForFile(getContext(), authority, new File(filename)));
                     intent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                     startActivity(intent);
                     return true;

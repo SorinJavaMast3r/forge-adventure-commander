@@ -42,6 +42,27 @@ public class AssetsDownloader {
     private final static ImmutableList<String> downloadIgnoreExit = ImmutableList.of("Download", "Ignore", "Exit");
     private final static ImmutableList<String> downloadExit = ImmutableList.of("Download", "Exit");
 
+    /** Tells once about every Forge snapshot that is newer than this app, and that the fork has to be updated to get it. */
+    private static void announceForgeChanges(FileHandle buildTxt, FileHandle lastNotice) {
+        try {
+            final SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+            final String snapshot = FileUtil.readFileToString(new URL(GITHUB_SNAPSHOT_URL + "build.txt")).trim();
+            final Date built = format.parse(buildTxt.readString());
+            final Date published = format.parse(snapshot);
+            if (!published.after(built) || (lastNotice.exists() && snapshot.equals(lastNotice.readString().trim())))
+                return;
+            final String changes = Forge.getDeviceAdapter().getLatestChanges(GITHUB_COMMITS_ATOM, built, published);
+            if (changes.isEmpty())
+                return;
+            Forge.getSplashScreen().prepareForDialogs();
+            SOptionPane.showOptionDialog(ForkInfo.UPDATE_NOTICE + changes.replace("Latest Changes:", "Últimos cambios:"),
+                    "Novedades de Forge", null, ImmutableList.of("OK"));
+            lastNotice.writeString(snapshot, false);
+        } catch (Exception e) {
+            e.printStackTrace(); //only a notice, so the app goes on without it
+        }
+    }
+
     public static void checkForUpdates(boolean exited, Runnable runnable) {
         if (exited)
             return;
@@ -179,6 +200,9 @@ public class AssetsDownloader {
             run(runnable);
             return;
         }
+        if (connectedToInternet && isSnapshots && !verifyUpdatable)
+            announceForgeChanges(buildTxtFileHandle, assetsDir.child("fork-notice.txt"));
+
         // Android assets fallback
         String build = "";
 
