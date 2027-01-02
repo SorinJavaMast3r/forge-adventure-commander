@@ -25,6 +25,7 @@ import forge.adventure.util.Current;
 import forge.adventure.util.FinalBlows;
 import forge.adventure.util.GroupBattle;
 import forge.adventure.util.Reward;
+import forge.adventure.util.RivalCommanderDeck;
 import forge.assets.FBufferedImage;
 import forge.assets.FSkin;
 import forge.card.CardDb;
@@ -511,6 +512,15 @@ public class DuelScene extends ForgeScene {
     }
 
     private Deck generateEnemyDeck(EnemyData e) {
+        return forCommander(generateOriginalDeck(e), e);
+    }
+
+    /** In Commander, the rivals play by the same rules as the player. */
+    private static Deck forCommander(Deck deck, EnemyData e) {
+        return GroupBattle.isEnabled() ? RivalCommanderDeck.of(deck, e, RewardData.getAllEnemyCards()) : deck;
+    }
+
+    private Deck generateOriginalDeck(EnemyData e) {
         if (arenaBattleChallenge) {
             if (Config.instance().getConfigData().enableGeneticAI)
                 return Aggregates.random(DeckProxy.getAllGeneticAIDecks()).getDeck();
@@ -672,7 +682,7 @@ public class DuelScene extends ForgeScene {
                     aiCards.add(QuestUtil.readExtraCard(s));
                 }
                 this.AIExtras = aiCards;
-                deck = deckProxy.getDeck();
+                deck = forCommander(deckProxy.getDeck(), currentEnemy);
             } else if (this.arenaBattleChallenge) {
                 deck = pregenDeck(pregen, i);
                 if (deck == null) deck = generateEnemyDeck(currentEnemy);
@@ -692,7 +702,7 @@ public class DuelScene extends ForgeScene {
                 isDeckMissingMsg = localizer.getMessage("advDeckMissingForEnemy", currentEnemy.getDisplayName())
                         + (this.eventData == null ? (canUseGeneticAI ? localizer.getMessage("advGeneticAiDeckWillBeUsed") : localizer.getMessage("advPlayerDeckWillBeUsed")) : localizer.getMessage("advPlayerDeckWillBeUsed"));
                 System.err.println(isDeckMissingMsg);
-                deck = this.eventData == null && canUseGeneticAI ? Aggregates.random(DeckProxy.getAllGeneticAIDecks()).getDeck() : this.playerDeck;
+                deck = this.eventData == null && canUseGeneticAI ? forCommander(Aggregates.random(DeckProxy.getAllGeneticAIDecks()).getDeck(), currentEnemy) : this.playerDeck;
             }
             //A copy of the player's deck keeps the player's commander, already checked by applyAdventureDeckRules.
             if (deck != this.playerDeck && mainGameType.getDeckFormat().hasCommander() && !allowsIllegalCommander(seatEffects))

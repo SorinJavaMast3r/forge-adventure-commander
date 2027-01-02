@@ -169,6 +169,11 @@ public class RewardData implements Serializable {
         return cardPool(false);
     }
 
+    /** The cards that the decks of enemies are generated from. */
+    public static Iterable<PaperCard> getAllEnemyCards() {
+        return cardPool(true);
+    }
+
     private static Iterable<PaperCard> cardPool(boolean forEnemy) {
         boolean lifted = CardDb.areExclusionsLifted();
         if ((lifted ? allCardsWithExcluded : allCards) == null)
